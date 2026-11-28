@@ -1,0 +1,25 @@
+Road Law LS 1.0.0 - install
+
+Speeding, red lights and wrong-way driving get you cited by patrols and cameras
+
+REQUIREMENTS (GTA V Legacy, story mode)
+  - ScriptHookV matching your game build
+  - ScriptHookVDotNet 3 3.7.0 nightly (built against nightly.188)
+  - Human Traffic AI any (its speed-limit table is mirrored, no runtime link) (optional)
+  - Speed Camera Highway any (its 9 camera positions are enforced here; set its own limits to 500) (optional)
+
+INSTALL
+  1. Right-click the zip > Properties > Unblock, then extract it.
+  2. Copy the "scripts" folder into your GTA V folder (next to GTA5.exe). It adds:
+     scripts/CodeRoute.dll
+     scripts/CodeRoute.ini
+  3. Start story mode.
+
+CONTROLS
+  J (configurable, [Keys] EngineOnOff) Cut or restart the engine during a traffic stop (only active during a stop)
+
+UNINSTALL
+  Delete the files above (plus the .log / state files the mod created next to them).
+
+Never use script mods in GTA Online.
+Docs, source and bug reports: https://github.com/martzloffeyden-hub/GTA-ROAD-LAW

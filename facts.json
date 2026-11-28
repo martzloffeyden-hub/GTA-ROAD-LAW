@@ -1,0 +1,99 @@
+{
+  "name": "Road Law LS",
+  "repo": "GTA-ROAD-LAW",
+  "assembly": "CodeRoute",
+  "category": "law",
+  "tagline": "Speeding, red lights and wrong-way driving get you cited by patrols and cameras",
+  "summary": "Drive like in California and the law answers: a patrol that sees you speeding, running a red light or going the wrong way may pull you over, and speed and red-light cameras flash you and mail a notice to your phone. Fines are debited from your Maze Bank balance and DMV points can suspend your licence.",
+  "highlights": [
+    "Patrols judge speeding by radar (from 10 mph over) or by sight (from 20 over), with a realistic chance of actually stopping you",
+    "Full traffic stop: plate check, officer at your window, citation signed at the door, engine off and hands on the wheel or he draws on you",
+    "Red-light and AB 645 speed cameras on real signal poles and road nodes, with flashes, a delayed phone notice and a Maze Bank debit",
+    "Speed limits reuse the Human Traffic AI street-name table (freeway 105, highway 89, road 72, avenue 64, street 48 km/h)",
+    "Per-character driving record with DMV points, licence suspension and fines that survive between sessions",
+    "Enforces the 9 cameras of the third-party Speed Camera Highway mod by their coordinates (optional companion, not shipped)"
+  ],
+  "how_it_works": "A SHVDN 3 script splits into a pure rules layer (Rules: limits, fines, probabilities, geometry, save format) and an engine layer. Each tick it reads the road under the player (street name -> limit), finds patrols within 160 m, and checks offences on their own timers: speeding against radar beam and officer field of view, red lights inferred from NPC cars stopped at the light in the player's direction, wrong-way driving from the road-graph lane counts with NPC-based self-calibration. Offences are shown to witnessing patrols (traffic stop state machine with escalation ladder) or to cameras placed by position hashes on real traffic-light poles and fixed road nodes. Notices and points are stored per protagonist in a UTC-timestamped record file written atomically; the record is saved before a debit so a crash cannot charge twice.",
+  "controls": [
+    { "keys": "J (configurable, [Keys] EngineOnOff)", "action": "Cut or restart the engine during a traffic stop (only active during a stop)" }
+  ],
+  "requirements": [
+    { "name": "ScriptHookVDotNet 3", "version": "3.7.0 nightly (built against nightly.188)", "required": true },
+    { "name": "Human Traffic AI", "version": "any (its speed-limit table is mirrored, no runtime link)", "required": false },
+    { "name": "Speed Camera Highway", "version": "any (its 9 camera positions are enforced here; set its own limits to 500)", "required": false }
+  ],
+  "config": [
+    { "section": "General", "key": "Enabled", "default": "true", "description": "Master switch for the whole mod" },
+    { "section": "General", "key": "Strictness", "default": "1.0", "description": "Multiplies the chance that a patrol that saw an offence stops you (1.0 realistic, 0 never; clamped 0 to 3)" },
+    { "section": "Police", "key": "TrafficStops", "default": "true", "description": "Allow patrols to pull the player over" },
+    { "section": "Police", "key": "SpeedTraps", "default": "true", "description": "Allow parked radar patrols on the shoulder ahead of you" },
+    { "section": "Police", "key": "TrapsPerHour", "default": "2.0", "description": "Average number of radar traps generated per hour of driving (0 to 20)" },
+    { "section": "Police", "key": "MinutesBetweenStops", "default": "4", "description": "Minimum pause between two traffic stops, in minutes (0 to 60)" },
+    { "section": "Cameras", "key": "RedLightCameras", "default": "true", "description": "Red-light cameras on signal poles in the cities that still use them" },
+    { "section": "Cameras", "key": "SpeedCameras", "default": "true", "description": "AB 645 speed cameras on Los Santos city streets and avenues" },
+    { "section": "Cameras", "key": "HighwayCameras", "default": "true", "description": "Enforce the 9 Speed Camera Highway locations with the real limits" },
+    { "section": "Cameras", "key": "ShowCameras", "default": "true", "description": "Spawn visible camera poles and boxes" },
+    { "section": "Cameras", "key": "SpeedCameraDensity", "default": "0.006", "description": "Share of road nodes fitted with a speed camera in the city (0 to 0.1)" },
+    { "section": "Fines", "key": "MailDelayMinutes", "default": "6", "description": "Delay before a camera notice arrives on the phone, in real minutes (0 to 240)" },
+    { "section": "Fines", "key": "DebitAfterMinutes", "default": "10", "description": "Delay between receiving a notice and the Maze Bank debit, in real minutes (0 to 1440)" },
+    { "section": "Fines", "key": "LicencePoints", "default": "true", "description": "Enable DMV points (1 per violation, 2 from 100 mph, none for automatic speed cameras)" },
+    { "section": "Fines", "key": "SuspendAtPoints", "default": "4", "description": "Points that trigger a licence suspension (0 disables)" },
+    { "section": "Fines", "key": "PointsLastHours", "default": "24", "description": "Lifetime of a point, in real hours" },
+    { "section": "Fines", "key": "SuspensionHours", "default": "6", "description": "Duration of a licence suspension, in real hours" },
+    { "section": "Keys", "key": "EngineOnOff", "default": "J", "description": "Key that cuts or restarts the engine during a stop" }
+  ],
+  "bus": {
+    "publishes": [],
+    "reads": [
+      { "key": "RageBridge.OnDuty", "from": "Rage Bridge V", "meaning": "bool: the player is on duty as a cop, so the player is not enforced against" },
+      { "key": "TacticalPursuit.Phase", "from": "Tactical Pursuit", "meaning": "int: non-zero while a pursuit is active, enforcement paused" },
+      { "key": "CityWorks.DeadSignals", "from": "City Works LS", "meaning": "float[] of x,y pairs: signals knocked out by a storm, no red-light offence within 45 m" },
+      { "key": "Justice.Warrant", "from": "Justice LS", "meaning": "int stars of the player's open warrant; > 0 turns a traffic stop into an arrest" }
+    ]
+  },
+  "tests": {
+    "count": 110,
+    "bench": "tests/CodeRouteTests.cs",
+    "what": "Console checks of the pure rules (no game): road classification and limits, fine and point tables, legal codes, stop and warning probabilities, radar and view geometry, red-light verdicts, wrong-way geometry and calibration thresholds, camera placement, agency choice, the stop conduct ladder, licence points and suspension, notice texts, save-file round trip with damaged lines."
+  },
+  "stats": { "cs_lines": 2196, "source_files": 6 },
+  "status": {
+    "level": "field-tested",
+    "evidence": "scripts\\CodeRoute.log in the game folder holds 179 lines over 7 game sessions (files dated 2026-11-15 and 2026-11-16, the log itself has times only), with no error or exception line: 38 offences detected, 75 speed-camera flashes, 5 red-light camera events, 18 fines paid, 4 traffic stops. All 4 stops ended in flight or arrest (none reached a citation or a warning), so the full citation path was not seen in the log. The DLL is currently parked in the disabled-scripts folder."
+  },
+  "compat": { "legacy": "supported", "enhanced_compile": "fails: Vehicle.Create, Ped.Create, Prop.Create", "enhanced_runtime": "untested" },
+  "player_safety": "Nothing in the mod can kill the player. A stop only aims weapons at the player; officers receive combat tasks only if the player aims or shoots at them (Assault). Fines are debited only when the balance covers them, otherwise retried every 10 minutes. Enforcement is paused during missions, cutscenes, character switches, any wanted level, pursuits, on duty as a cop, and for bicycles, boats, aircraft, trains and sirening emergency vehicles. An 8 minute watchdog ends any stop.",
+  "limitations": [
+    "Behaviour in the engine is verified only by play; the unit tests cover the pure rules",
+    "Lane direction from the road graph is not reliable everywhere: the mod self-calibrates against NPC traffic and may switch two-way wrong-side detection off",
+    "Red lights are inferred from NPC cars waiting at the light, not read from the signal",
+    "Speed limits come from street names, so unusual street names fall back to the 48 km/h street limit",
+    "One traffic stop at a time; the full citation path was not captured in the evidence log",
+    "SHVDN Enhanced compile check fails (Vehicle.Create, Ped.Create, Prop.Create)"
+  ],
+  "roadmap": [
+    "Port the entity creation calls so the mod compiles against SHVDN Enhanced",
+    "Court or traffic-school option to clear points",
+    "Read speed limits from per-road data instead of the street-name table"
+  ],
+  "history": [
+    { "date": "2026-11-15", "event": "First build and first in-game session of the mod" },
+    { "date": "2026-11-16", "event": "Final build: 110 rule checks, zero warnings; last logged session that evening" },
+    { "date": "2026-11-28", "event": "Cleaned, translated to English and prepared for publication" }
+  ],
+  "human_contributions": [
+    "The project owner chose the California model (Los Santos as Los Angeles) and the rule that nothing blocks the player: only consequences, and only when a witness saw the offence",
+    "The project owner set the one explicit exception to the NPC-only restriction rule: this mod pulls over and fines the player",
+    "Speed limits reuse the Human Traffic AI sign table (source comment: the limit enforced is the limit shown)",
+    "The project owner's setup includes Speed Camera Highway; this mod enforces its 9 cameras with the real limits (its own limits are left at 500)",
+    "The project owner played the builds on a mid-range laptop (7 logged sessions), so detection runs on throttled timers"
+  ],
+  "source_matched": "SHA-256 of E:\\CODE_ROUTE_V1\\CodeRoute.dll (BE289777...CDB) equals the copy in the disabled-scripts folder; the same hash is in the project BUILD_REPORT (110 tests ok, zero warnings). No copy is installed in the game scripts folder. All source files are older than or equal to that DLL (last edit 2026-11-16 12:22). The published sources are those files, translated.",
+  "excluded": [
+    "CodeRoute.dll and CodeRouteTests.exe (binaries are rebuilt from source)",
+    "INSTALL.ps1, ROLLBACK.ps1 and BUILD_AND_TEST.ps1 (hard-coded local paths, replaced by the shared scripts)",
+    "BUILD_REPORT.txt (superseded by the new build report)",
+    "Speed Camera Highway code: only its 9 camera X/Y coordinates are used as plain data",
+    "Runtime files: CodeRoute.log, CodeRoute.dossier"
+  ]
+}
